@@ -42,7 +42,8 @@ Subcommands, as the make targets call them:
 
     vars     MODULE:NAME:VAR triples, for make to resolve each path
     run      build the selected tables by calling each entry's module target
-    export   check, copy and convert every table, and write tables.md
+    export   check, copy and convert every table, write its column file, and
+             write tables.md
 """
 
 import argparse
@@ -350,6 +351,14 @@ def write_xlsx(ofn: str, e: Entry, header: list[str],
     book.close()
 
 
+def write_columns_txt(ofn: str, e: Entry) -> None:
+    """the table's title, caption and one line per column, to ship beside it"""
+    lines = [f"{e.label}. {e.title}", e.caption, "", "column\tdescription"]
+    lines += [f"{name}\t{desc}" for name, desc in e.columns]
+    with open(ofn, "w") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 def md_cell(text: str) -> str:
     return text.replace("|", "\\|")
 
@@ -410,11 +419,12 @@ def cmd_export(args) -> None:
         check_header(e, header, src, args.ifn)
         shutil.copyfile(src, os.path.join(tdir, e.stem + ".txt"))
         write_xlsx(os.path.join(tdir, e.stem + ".xlsx"), e, header, rows)
+        write_columns_txt(os.path.join(tdir, e.stem + "_columns.txt"), e)
         index.append({"table": e.label, "name": e.name, "module": e.module,
                       "file": f"tables/{e.stem}", "rows": len(rows),
                       "columns": len(header), "src": src})
         n_done += 1
-        print(f"  {e.label}: {e.stem}.txt/.xlsx, {len(rows)} row(s) x "
+        print(f"  {e.label}: {e.stem}.txt/.xlsx/_columns.txt, {len(rows)} row(s) x "
               f"{len(header)} column(s)")
 
     write_tables_md(os.path.join(args.odir, "tables.md"), entries)
@@ -462,7 +472,7 @@ def main() -> None:
     s.add_argument("--ifn", required=True)
     s.add_argument("--odir", required=True)
     s.add_argument("--on-missing-file", default="error",
-                   choices=("error", "warning"))
+                   choices=("error", "warn", "warning"))
     s.add_argument("pairs", nargs="*", metavar="MODULE:NAME=/path",
                    help="the source path of each table, produced by the make "
                         "foreach over vars")
